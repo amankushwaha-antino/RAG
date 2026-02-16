@@ -1,0 +1,223 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RAG Chatbot</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", system-ui, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #0f172a;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #e5e7eb;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      height: 90vh;
+      background: #020617;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,.6);
+    }
+
+    .header {
+      padding: 16px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #022c22;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .upload {
+      padding: 10px;
+      background: #020617;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      gap: 8px;
+    }
+
+    .upload input {
+      flex: 1;
+      color: #e5e7eb;
+    }
+
+    .upload button {
+      background: #22c55e;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      max-width: 80%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      line-height: 1.4;
+      font-size: 14px;
+      animation: fadeIn .2s ease;
+    }
+
+    .user {
+      align-self: flex-end;
+      background: #22c55e;
+      color: #022c22;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bot {
+      align-self: flex-start;
+      background: #1e293b;
+      color: #e5e7eb;
+      border-bottom-left-radius: 4px;
+    }
+
+    .footer {
+      display: flex;
+      padding: 12px;
+      border-top: 1px solid #1e293b;
+      gap: 8px;
+    }
+
+    .footer input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      outline: none;
+      background: #020617;
+      color: #e5e7eb;
+      border: 1px solid #1e293b;
+    }
+
+    .footer button {
+      background: #22c55e;
+      border: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .loading {
+      opacity: 0.6;
+      font-style: italic;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="header">📄 RAG Chatbot</div>
+
+    <div class="upload">
+      <input type="file" id="pdfs" accept=".pdf" multiple />
+      <button onclick="uploadPDFs()">Upload</button>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="footer">
+      <input
+        id="input"
+        type="text"
+        placeholder="Ask something from your PDFs…"
+        onkeydown="if(event.key==='Enter') sendMessage()"
+      />
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const messages = document.getElementById("messages");
+
+    function addMessage(text, cls) {
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.innerText = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+      return div;
+    }
+
+    async function uploadPDFs() {
+      const input = document.getElementById("pdfs");
+      if (!input.files.length) {
+        alert("Select at least one PDF");
+        return;
+      }
+
+      const formData = new FormData();
+      [...input.files].forEach(f => formData.append("files", f));
+
+      addMessage("Uploading & indexing PDFs…", "bot loading");
+
+      await fetch("http://127.0.0.1:8000/upload", {
+        method: "POST",
+        body: formData
+      });
+
+      addMessage("✅ PDFs indexed successfully", "bot");
+      input.value = "";
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      addMessage(text, "user");
+      input.value = "";
+
+      const loader = addMessage("Thinking…", "bot loading");
+
+      try {
+        const res = await fetch("http://127.0.0.1:8000/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: text })
+        });
+
+        const data = await res.json();
+        loader.remove();
+        addMessage(data.answer, "bot");
+      } catch {
+        loader.remove();
+        addMessage("❌ Backend error", "bot");
+      }
+    }
+  </script>
+</body>
+</html>
